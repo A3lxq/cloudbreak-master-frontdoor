@@ -1,0 +1,45 @@
+#cloud-config
+# First-boot configuration for the "cloudbreak-master-frontdoor" CTF VM
+# (Cloudbreak Pipeline series). Native build -- the third MULTI-HOST
+# box in this VM series. The original Docker/Kubernetes build uses two
+# separate hosts: frontproxy (the published front door -- a deliberately
+# naive HTTP reverse proxy with a real CL.TE request-smuggling bug, plus
+# a blind TCP relay on :2222 to admin-api's own sshd) and admin-api (an
+# internal-only admin tool, never published on its own, reachable only
+# through frontproxy's own forwarding). A single VM has no such
+# restriction, so both hosts' services run directly on this one guest:
+# admin-api's HTTP app listens on 127.0.0.1:8000 only (same as it being
+# "never published" in the Docker build), frontproxy's own smuggling-
+# vulnerable proxy listens on the published port 80 and forwards to
+# that loopback address, and admin-api's own sshd becomes a SECOND
+# sshd instance directly on port 2222 (no relay needed -- see
+# vm/README.md for the full reasoning, same pattern as
+# domainzero-master-twosites' own boadmin sshd).
+
+hostname: cb-master-frontdoor
+manage_etc_hosts: true
+
+users:
+  - name: ctfbuilder
+    gecos: "CTF build/maintenance account (instructor-only, key-based)"
+    groups: [sudo]
+    sudo: ["ALL=(ALL) NOPASSWD:ALL"]
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKi7g/E7lFnPoDC2FcQl2ifDG1eSP/db+4Sdlyq+2LS3 ctf-instructor-build-key"
+
+chpasswd:
+  expire: false
+
+ssh_pwauth: false
+disable_root: true
+
+package_update: true
+package_upgrade: false
+packages:
+  - python3
+  - sudo
+
+runcmd:
+  - [bash, -c, "echo 'cloud-init base config applied' > /var/log/ctf-cloudinit.log"]
