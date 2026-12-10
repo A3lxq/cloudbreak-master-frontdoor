@@ -136,29 +136,99 @@ def _http_response(status, ctype, body: bytes) -> bytes:
     return head + body
 
 
+# Nimbus Freight house CSS, shared across the whole Cloudbreak Pipeline
+# series -- served locally (no WSGI framework/static-file middleware
+# here) since frontproxy already hand-serves "/" and "/docs" the same
+# way. Styling only; none of this touches request framing/forwarding.
+_STYLE_CSS = b""":root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --border: #dde1e6;
+  --text: #22272e;
+  --text-muted: #5c6670;
+  --brand: #3a5a7a;
+  --brand-dark: #2c4560;
+  --ok-bg: #e5f3e8; --ok-fg: #1f7a3d;
+  --warn-bg: #fdf1dc; --warn-fg: #9a6400;
+  --err-bg: #fbe7e7; --err-fg: #b3261e;
+  --radius: 6px;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+a { color: var(--brand); text-decoration: none; }
+a:hover { text-decoration: underline; }
+header.site-header { background: var(--brand); color: #fff; padding: 14px 24px; }
+header.site-header .header-inner { max-width: 860px; margin: 0 auto; display: flex; align-items: center; gap: 10px; }
+header.site-header .brand { font-weight: 700; font-size: 16px; color: #fff; }
+header.site-header .brand::before {
+  content: ""; display: inline-block; width: 18px; height: 18px; margin-right: 8px;
+  border-radius: 4px; background: linear-gradient(135deg, #ffffff88, #ffffff22); vertical-align: -3px;
+}
+header.site-header .tag { font-size: 12px; color: #d7e2ec; margin-left: auto; }
+main { max-width: 860px; margin: 32px auto; padding: 0 24px; }
+h1 { font-size: 22px; margin: 0 0 6px; }
+h2 { font-size: 15px; margin: 24px 0 8px; }
+.meta { color: var(--text-muted); margin: 0 0 18px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 16px; }
+table.ops-table { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+table.ops-table th, table.ops-table td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; }
+table.ops-table th { color: var(--text-muted); font-weight: 600; background: #f0f2f5; }
+table.ops-table tr:last-child td { border-bottom: none; }
+.pill { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+.pill-ok { background: var(--ok-bg); color: var(--ok-fg); }
+.pill-warn { background: var(--warn-bg); color: var(--warn-fg); }
+.pill-err { background: var(--err-bg); color: var(--err-fg); }
+code { background: #eef0f3; border-radius: 4px; padding: 2px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+pre { background: #eef0f3; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; overflow-x: auto; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+ul.file-list, ul.link-list { list-style: none; margin: 0; padding: 0; }
+ul.file-list li, ul.link-list li { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+ul.file-list li:last-child, ul.link-list li:last-child { border-bottom: none; }
+.desc { color: var(--text-muted); font-size: 13px; }
+"""
+
+
 def _serve_local(path: str) -> bytes:
+    if path == "/style.css":
+        return _http_response("200 OK", "text/css", _STYLE_CSS)
     if path == "/":
-        body = f"""<!DOCTYPE html><html><head><title>Nimbus Freight -- Edge Gateway</title></head><body>
+        body = f"""<!doctype html><html><head><title>Nimbus Freight -- Edge Gateway</title><link rel="stylesheet" href="/style.css"></head><body>
+<header class="site-header"><div class="header-inner"><span class="brand">Nimbus Freight</span><span class="tag">Edge Gateway</span></div></header>
+<main>
 <!-- {flag(1)} -->
-<h1>Nimbus Freight -- Pipeline Edge Gateway</h1>
+<h1>Pipeline Edge Gateway <span class="pill pill-ok">up</span></h1>
+<p class="meta">uptime: 47d 6h &middot; upstream: admin-api</p>
+<div class="card">
 <p>This gateway fronts our internal deployment tooling. See
 <a href="/docs">/docs</a> for the operator changelog.</p>
+</div>
+</main>
 </body></html>""".encode()
         return _http_response("200 OK", "text/html", body)
     # /docs
-    body = f"""<!DOCTYPE html><html><body>
-<h2>frontproxy -- operator changelog</h2>
+    body = f"""<!doctype html><html><head><title>frontproxy docs</title><link rel="stylesheet" href="/style.css"></head><body>
+<header class="site-header"><div class="header-inner"><a class="brand" href="/" style="color:#fff">Nimbus Freight</a><span class="tag">Edge Gateway</span></div></header>
+<main>
 <!-- {flag(2)} -->
-<ul>
-<li>2026-02-02: all /admin/* paths are now blocked at the edge proxy -- the
+<h1>frontproxy &mdash; operator changelog</h1>
+<table class="ops-table">
+<tr><th>Date</th><th>Change</th></tr>
+<tr><td>2026-02-02</td><td>all /admin/* paths are now blocked at the edge proxy -- the
     internal admin tooling should never be reachable directly from
-    outside this gateway.</li>
-<li>2026-01-18: split the monolith -- admin tooling now lives on its own
-    internal host, "admin-api", behind this proxy.</li>
-<li>2026-01-05: this gateway now also relays SSH on :2222 through to the
+    outside this gateway.</td></tr>
+<tr><td>2026-01-18</td><td>split the monolith -- admin tooling now lives on its own
+    internal host, <code>admin-api</code>, behind this proxy.</td></tr>
+<tr><td>2026-01-05</td><td>this gateway now also relays SSH on :2222 through to the
     ops host for anyone with a valid credential -- same box, same
-    front door, two different protocols.</li>
-</ul>
+    front door, two different protocols.</td></tr>
+</table>
+</main>
 </body></html>""".encode()
     return _http_response("200 OK", "text/html", body)
 
@@ -212,7 +282,7 @@ def handle_client(conn):
                 conn.sendall(_http_response("403 Forbidden", "text/plain", b"Forbidden -- admin paths are blocked at the edge.\n"))
                 continue
 
-            if path_only in ("/", "/docs"):
+            if path_only in ("/", "/docs", "/style.css"):
                 conn.sendall(_serve_local(path_only))
                 continue
 
