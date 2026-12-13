@@ -18,6 +18,10 @@ escalation to root are reachable over the box's own published ports
 alone, with no shell access to any container required at any point.
 10 real flags, no decoys.
 
+> "THE THING MEANT TO PROTECT IT IS THE THING THAT LETS YOU IN." —
+> Dana Okafor's note on Ticket 4, in the original all-caps; see
+> [`STORY.md`](STORY.md) for the full case file.
+
 ## Running it
 
 This box is built and provisioned per-team by
@@ -41,3 +45,7 @@ docker run -d --name frontproxy --network cb-frontdoor-test \
     -e CTF_SECRET=<any-string> -p 80:80 -p 2222:2222 \
     ctf-boxes/cloudbreak-master-frontdoor-frontproxy:latest
 ```
+
+## More
+
+- [`STORY.md`](STORY.md) — the in-universe case file
